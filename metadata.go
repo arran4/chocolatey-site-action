@@ -14,36 +14,36 @@ import (
 const kind = "Chocolatey"
 
 type dep struct {
-	ID string `xml:"id,attr"`
+	ID      string `xml:"id,attr"`
 	Version string `xml:"version,attr"`
 }
 
 type nuspec struct {
 	Metadata struct {
-		ID string `xml:"id"`
-		Version string `xml:"version"`
-		Title string `xml:"title"`
-		Authors string `xml:"authors"`
-		Description string `xml:"description"`
-		Summary string `xml:"summary"`
-		ProjectURL string `xml:"projectUrl"`
+		ID               string `xml:"id"`
+		Version          string `xml:"version"`
+		Title            string `xml:"title"`
+		Authors          string `xml:"authors"`
+		Description      string `xml:"description"`
+		Summary          string `xml:"summary"`
+		ProjectURL       string `xml:"projectUrl"`
 		PackageSourceURL string `xml:"packageSourceUrl"`
 		ProjectSourceURL string `xml:"projectSourceUrl"`
-		LicenseURL string `xml:"licenseUrl"`
-		License struct {
+		LicenseURL       string `xml:"licenseUrl"`
+		License          struct {
 			Type string `xml:"type,attr"`
 			Text string `xml:",chardata"`
 		} `xml:"license"`
-		Tags string `xml:"tags"`
+		Tags         string `xml:"tags"`
 		ReleaseNotes string `xml:"releaseNotes"`
-		Dependencies []dep `xml:"dependencies>dependency"`
-		Groups []struct {
-			Target string `xml:"targetFramework,attr"`
-			Dependencies []dep `xml:"dependency"`
+		Dependencies []dep  `xml:"dependencies>dependency"`
+		Groups       []struct {
+			Target       string `xml:"targetFramework,attr"`
+			Dependencies []dep  `xml:"dependency"`
 		} `xml:"dependencies>group"`
 	} `xml:"metadata"`
 	Files []struct {
-		Src string `xml:"src,attr"`
+		Src    string `xml:"src,attr"`
 		Target string `xml:"target,attr"`
 	} `xml:"files>file"`
 }

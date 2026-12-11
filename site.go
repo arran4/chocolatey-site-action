@@ -22,8 +22,8 @@ type Field struct {
 
 type Package struct {
 	Name, Version, Description, Homepage, Source, Recipe, Directory string
-	ID, Install, Update, Remove string
-	Fields []Field
+	ID, Install, Update, Remove                                     string
+	Fields                                                          []Field
 }
 
 type Group struct {
@@ -33,11 +33,11 @@ type Group struct {
 
 type Site struct {
 	Title, Repository, Ref, BaseURL, Docs, Clone, Kind, Root string
-	Setup string
-	Packages []Package
-	Groups []Group
-	Group *Group
-	Package *Package
+	Setup                                                    string
+	Packages                                                 []Package
+	Groups                                                   []Group
+	Group                                                    *Group
+	Package                                                  *Package
 }
 
 var slugPattern = regexp.MustCompile("[^A-Za-z0-9._+-]")
@@ -106,7 +106,7 @@ func walk(root fs.FS, match func(string) bool, fn func(string) error) error {
 }
 
 func quoteShell(s string) string { return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'" }
-func quotePS(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+func quotePS(s string) string    { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
 func groupPackages(pkgs []Package) ([]Group, error) {
 	sort.Slice(pkgs, func(i, j int) bool {
@@ -197,8 +197,8 @@ func generate(root, meta, templates fs.FS, s Site) (map[string][]byte, error) {
 	}
 	type Sitemap struct {
 		XMLName xml.Name `xml:"urlset"`
-		NS string `xml:"xmlns,attr"`
-		URLs []Loc `xml:"url"`
+		NS      string   `xml:"xmlns,attr"`
+		URLs    []Loc    `xml:"url"`
 	}
 	sm := Sitemap{NS: "http://www.sitemaps.org/schemas/sitemap/0.9", URLs: []Loc{{s.BaseURL}}}
 	for i := range groups {

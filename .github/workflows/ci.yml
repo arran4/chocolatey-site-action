@@ -42,11 +42,6 @@ jobs:
           files=$(git ls-files -z '*.go' | xargs -0 -r gofmt -l)
           if [[ -n "$files" ]]; then
             printf '%s\n' "$files"
-            while IFS= read -r file; do
-              printf 'FORMATTED:%s:' "$file"
-              gofmt "$file" | base64 -w0
-              printf '\n'
-            done <<< "$files"
             exit 1
           fi
       - run: go build ./...
