@@ -1,0 +1,54 @@
+name: CI and initial release
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -race ./...
+      - run: go vet ./...
+      - uses: actions/checkout@v7
+        with:
+          repository: arran4/chocolatey-packages
+          path: fixture
+          persist-credentials: false
+      - uses: ./
+        with:
+          source: fixture
+          repository: https://github.com/arran4/chocolatey-packages
+          ref: main
+      - run: |
+          test -s public/index.html
+          test -s public/sitemap.xml
+          jq -e 'length > 0 and any(.[]; .Name == "pull-packager")' public/packages.json
+          test -n "$(find public/packages -name index.html -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue-preview
+          path: public
+  release:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Initial release already exists"
+          else
+            gh release create v0.1.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title v0.1.0 --notes "Initial searchable static recipe catalogue action."
+          fi
