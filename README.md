@@ -1,6 +1,6 @@
 # chocolatey-site-action
 
-Generate a searchable, static Chocolatey nuspec recipe catalogue with Go templates. Individual package/version pages, native metadata, source and recipe links, install/update/remove commands, JSON and sitemap. No external search service. This is not a package server.
+Generate a searchable, static Chocolatey nuspec recipe catalogue with Go templates. Stable package pages and individual version pages, native metadata, source and recipe links, install/update/remove commands, JSON and sitemap. No external search service. This is not a package server.
 
 ## GitHub Actions
 
@@ -10,7 +10,7 @@ Check out your package collection, then invoke the action on Ubuntu:
 - uses: actions/checkout@v7
   with:
     persist-credentials: false
-- uses: arran4/chocolatey-site-action@v0.1.0
+- uses: arran4/chocolatey-site-action@v0.1.1
 - uses: actions/upload-pages-artifact@v5
   with:
     path: public
@@ -24,4 +24,4 @@ Chocolatey reads namespaced nuspec XML and displays literal URL/checksum assignm
 
 ## Development
 
-Run `go test ./...`. CI generates a preview against the corresponding arran4 package collection. The first successful main build publishes v0.1.0.
+Run `go test ./...`. CI generates a preview against the corresponding arran4 package collection. The initial compatibility release is v0.1.1. Subsequent releases use an explicit version via the CI/CD workflow's release mode or a version tag; validation must pass before publication. The Go entry point is an internal action helper, not a separate public CLI.
