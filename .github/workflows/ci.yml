@@ -3,7 +3,7 @@
 name: CI/CD
 on:
   push:
-    branches: [main]
+    branches: [main, test, 'test/**']
     tags: ['v*']
   pull_request:
     branches: [main]
@@ -14,10 +14,10 @@ on:
     inputs:
       mode:
         type: choice
-        options: [build, release, monthly-maintenance]
+        options: [build, release]
         default: build
       version:
-        description: Explicit semver tag for release mode (e.g. v0.1.2)
+        description: Explicit semver tag for release mode
         type: string
         default: ''
 permissions:
@@ -31,6 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
@@ -40,23 +41,38 @@ jobs:
         run: |
           set -euo pipefail
           files=$(git ls-files -z '*.go' | xargs -0 -r gofmt -l)
-          if [[ -n "$files" ]]; then
-            printf '%s\n' "$files"
-            exit 1
-          fi
+          if [[ -n "$files" ]]; then printf '%s\n' "$files"; exit 1; fi
       - run: go build ./...
       - run: go test -race ./...
       - run: go vet ./...
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: latest
+          args: release --snapshot --clean
+      - name: Verify and extract snapshot binary
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c checksums.txt
+          mkdir -p "$RUNNER_TEMP/site-bin"
+          archives=(*_linux_amd64.tar.gz)
+          [[ ${#archives[@]} -eq 1 && -f "${archives[0]}" ]]
+          tar -xzf "${archives[0]}" -C "$RUNNER_TEMP/site-bin" chocolatey-site-action
       - uses: actions/checkout@v7
         with:
           repository: arran4/chocolatey-packages
           path: fixture
           persist-credentials: false
+      - id: fixture
+        run: echo "sha=$(git -C fixture rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: ./
         with:
           source: fixture
           repository: https://github.com/arran4/chocolatey-packages
-          ref: main
+          ref: ${{ steps.fixture.outputs.sha }}
+          base-url: https://arran4.github.io/chocolatey-site-action/
+          binary-path: ${{ runner.temp }}/site-bin/chocolatey-site-action
       - name: Verify generated catalogue
         run: |
           test -s public/index.html
@@ -68,6 +84,26 @@ jobs:
         with:
           name: catalogue-preview
           path: public
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: public
+  docs-deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deploy
   publisher:
     needs: verify
     if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'release'))) }}
@@ -81,7 +117,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Publish verified action version
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - id: tag
+        name: Prepare immutable release tag
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -90,12 +131,12 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="${GITHUB_REF#refs/tags/}"
           else
-            # One-time migration release, explicitly requested by the owner.
-            tag="${VERSION:-v0.1.1}"
+            tag="${VERSION:-v0.1.2}"
             if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$VERSION" ]]; then
               echo "Supply an explicit version for release mode" >&2; exit 1
             fi
-            if [[ "$GITHUB_EVENT_NAME" == push ]] && gh release view "$tag" >/dev/null 2>&1; then
+            if [[ "$GITHUB_EVENT_NAME" == push ]] && gh release view "$tag" --json isDraft --jq '.isDraft == false' 2>/dev/null | grep -qx true; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             git fetch origin main --tags
@@ -108,8 +149,45 @@ jobs:
             git tag "$tag" "$GITHUB_SHA"
             git push origin "refs/tags/$tag"
           fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; not overwriting"
+          git checkout --detach "refs/tags/$tag"
+          if gh release view "$tag" --json isDraft --jq '.isDraft == false' 2>/dev/null | grep -qx true; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: goreleaser/goreleaser-action@v7
+        if: steps.tag.outputs.skip != 'true'
+        with:
+          distribution: goreleaser
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GORELEASER_CURRENT_TAG: ${{ steps.tag.outputs.tag }}
+      - name: Verify release assets and publish
+        if: steps.tag.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          gh release download "$TAG" --pattern '*.tar.gz' --pattern checksums.txt --dir "$tmp"
+          (
+            cd "$tmp"
+            sha256sum -c checksums.txt
+            for arch in amd64 arm64; do
+              test -s "chocolatey-site-action_${TAG#v}_linux_$arch.tar.gz"
+            done
+            tar -xzf "chocolatey-site-action_${TAG#v}_linux_amd64.tar.gz" chocolatey-site-action
+            ./chocolatey-site-action -h > help.txt 2>&1 || test "$?" -eq 1
+            grep -q 'recipe checkout' help.txt
+          )
+          old="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ -z "$old" || "$(printf '%s\n' "$old" "$TAG" | sort -V | tail -1)" == "$TAG" ]]; then
+            gh release edit "$TAG" --draft=false --latest
+            # Only the distribution alias moves; numbered release tags are immutable.
+            git push origin "+refs/tags/$TAG:refs/tags/latest"
           else
-            gh release create "$tag" --verify-tag --title "$tag" --generate-notes
+            gh release edit "$TAG" --draft=false --latest=false
           fi
