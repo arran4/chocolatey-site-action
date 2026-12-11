@@ -59,7 +59,7 @@ PRs and manual branch runs build downloadable previews; only main deploys the pu
 
 ## Versions
 
-Use `@latest` to follow the latest verified stable release automatically. This is a maintained moving Git tag, not a built-in Actions keyword. For reproducible builds use `@v0.1.2` or another numbered release. The action downloads the matching GoReleaser archive and verifies its SHA-256 before extracting the binary. The template and site assets are embedded in the binary. No Go toolchain is installed by the action.
+Use `@latest` to follow the latest verified stable release automatically. This is a maintained moving Git tag, not a built-in Actions keyword. For reproducible builds use `@v0.1.3` or another numbered release. The action downloads the matching GoReleaser archive and verifies its SHA-256 before extracting the binary. The template and site assets are embedded in the binary. No Go toolchain is installed by the action.
 
 ## Inputs
 

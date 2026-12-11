@@ -1,5 +1,8 @@
 name: Chocolatey package catalogue
-description: Generate a searchable static package recipe catalogue for GitHub Pages
+description: Generate a searchable static catalogue for Chocolatey nuspec package recipes.
+branding:
+  icon: package
+  color: orange
 inputs:
   repository:
     description: Public source repository URL
