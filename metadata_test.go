@@ -29,6 +29,20 @@ $checksum = 'abc'
 	if _, ok := files["packages/test/index.html"]; !ok {
 		t.Fatal("missing stable package page")
 	}
+	for name, content := range files {
+		if !strings.HasSuffix(name, ".html") {
+			continue
+		}
+		for _, want := range []string{
+			`href="https://github.com/arran4/chocolatey-site-action"`,
+			`href="https://github.com/arran4/chocolatey-site-action#quick-start"`,
+			`href="https://github.com/example/packages/tree/abc"`,
+		} {
+			if !strings.Contains(string(content), want) {
+				t.Errorf("%s: missing footer link %s", name, want)
+			}
+		}
+	}
 	page := string(files["packages/test/1.2/index.html"])
 	for _, want := range []string{"Dependency (net8.0)", "Script literal $checksum", "Declared package files", "https://github.com/example/test"} {
 		if !strings.Contains(page, want) {
